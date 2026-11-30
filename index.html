@@ -48,7 +48,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </style>
 </head>
 <body>
-<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v10</small><span id="status">Ne yapmak istediğini yaz.</span></header>
+<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v11</small><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
 <div class="card"><h2>📁 Oyunlarım</h2>
@@ -200,17 +200,21 @@ $("like").onclick=()=>{const n=$("gname").value.trim();if(n)run(false,n,/^https?
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);$("status").textContent="Kod kopyalandı."}catch(e){$("status").textContent="Kopyalanamadı."}};
 $("paste").onclick=()=>{const t=extract($("p").value);if(!/<html|<!DOCTYPE|<script|<canvas/i.test(t)){$("status").textContent="Kutuya HTML kodu yapıştır.";return}if(code)newP("Yapıştırılan");code=t;show();$("p").value="";log("📋 Yapıştırılan kod açıldı");$("status").textContent="Kod açıldı."};
 $("gh").onclick=async()=>{
- const repo=$("repo").value.trim(),tok=$("ghtok").value.trim();
+ const repo=$("repo").value.trim().replace(/^https?:\/\/github\.com\//i,"").replace(/\.git$|\/$/,""),tok=$("ghtok").value.trim();$("repo").value=repo;save();
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){$("set").open=true;$("status").textContent="Ayarlar'a GitHub repo ve token gir.";return}
  let name=(prompt("Oyunun adı (dosya adı):",P[ci].name)||"").toLowerCase().replace(/ı/g,"i").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
  if(!name)return;
  const url="https://api.github.com/repos/"+repo+"/contents/oyunlar/"+name+".html",h={Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"};
  $("status").textContent="GitHub'a yükleniyor…";
  try{
+  const rc=await fetch("https://api.github.com/repos/"+repo,{headers:h});
+  if(rc.status===401)throw new Error("Token geçersiz veya süresi dolmuş. Yeni token oluştur.");
+  if(rc.status===404)throw new Error("\""+repo+"\" bulunamadı. Ya repo adı yanlış ya da token oluştururken bu repo seçilmedi.");
+  const ri=await rc.json();if(ri.permissions&&!ri.permissions.push)throw new Error("Token'ın yazma izni yok: Contents → Read and write yapılmalı.");
   let sha;const g=await fetch(url,{headers:h});if(g.ok)sha=(await g.json()).sha;
   const b=new TextEncoder().encode(code);let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
   const r=await fetch(url,{method:"PUT",headers:h,body:JSON.stringify({message:"Oyun: "+name,content:btoa(s),sha})});
-  if(!r.ok)throw new Error((await r.json()).message||r.status);
+  if(!r.ok){const m=(await r.json()).message||r.status;throw new Error(r.status===403||r.status===404?"Yazma izni yok ("+m+"). Token'da Contents → Read and write olmalı.":m)}
   const [o,p]=repo.split("/");const link="https://"+o.toLowerCase()+".github.io/"+p+"/oyunlar/"+name+".html";
   log("⬆️ "+link);$("status").textContent="Yüklendi! 1-2 dk sonra: "+link;
  }catch(e){$("status").textContent="GitHub hatası: "+e.message}
