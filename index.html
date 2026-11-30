@@ -48,7 +48,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </style>
 </head>
 <body>
-<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v8</small><span id="status">Ne yapmak istediğini yaz.</span></header>
+<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v9</small><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
 <div class="card"><h2>📁 Oyunlarım</h2>
@@ -87,10 +87,12 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </div>
 <div class="card"><details id="set"><summary>🔑 Ayarlar</summary>
 <input id="key" type="password" placeholder="Gemini API anahtarı">
+<input id="orkey" type="password" placeholder="Yedek: OpenRouter API anahtarı">
+<input id="ormodel" placeholder="OpenRouter model (boş = otomatik ücretsiz)">
 <input id="model" placeholder="Model (boş = otomatik)">
 <input id="repo" placeholder="GitHub: kullaniciadi/repo-adi">
 <input id="ghtok" type="password" placeholder="GitHub token">
-<small>Ücretsiz anahtar: aistudio.google.com → "Get API key". Bilgiler sadece bu tarayıcıda saklanır.</small>
+<small>Ücretsiz anahtarlar: aistudio.google.com → "Get API key" ve openrouter.ai → Keys. Gemini dolunca/yoğunken OpenRouter devreye girer. Bilgiler sadece bu tarayıcıda saklanır.</small>
 </details></div>
 <div class="card"><h2>🕘 Geçmiş</h2><div id="log"></div></div>
 </section>
@@ -100,10 +102,10 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 const $=id=>document.getElementById(id);
 let code="",busy=false;
 const SYS="Sen bir oyun, uygulama ve web sitesi geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane kullanma; resim gerekiyorsa CSS, SVG veya emoji ile çiz. Oyunsa hem klavye hem dokunmatik (tablet) desteklesin ve ekrana sığsın. Web sitesiyse modern, şık, mobil ve tablet uyumlu (responsive) olsun, menü ve bölümler çalışsın. Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
-try{$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
-if(!$("key").value)$("set").open=true;
-const save=()=>{try{["key","model","repo","ghtok"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
-$("key").onchange=$("model").onchange=$("repo").onchange=$("ghtok").onchange=save;
+try{$("orkey").value=localStorage.getItem("oyun_orkey")||"";$("ormodel").value=localStorage.getItem("oyun_ormodel")||"";$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
+if(!$("key").value&&!$("orkey").value)$("set").open=true;
+const save=()=>{try{["key","model","repo","ghtok","orkey","ormodel"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
+$("orkey").onchange=$("ormodel").onchange=$("key").onchange=$("model").onchange=$("repo").onchange=$("ghtok").onchange=save;
 let CAND=[],TRIED=[],BUSY={};
 async function pickModel(key){
  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}});const j=await r.json();
@@ -111,24 +113,46 @@ async function pickModel(key){
  const n=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""))
   .filter(x=>/flash/.test(x)&&!/image|tts|live|audio|exp|preview|\d{3}$/.test(x)).sort().reverse().sort((a,b)=>/lite/.test(a)-/lite/.test(b));
  if(!n.length)throw{message:"Uygun model bulunamadı, Ayarlar'a model adını elle yaz."};
- CAND=n.filter(x=>!TRIED.includes(x));if(!CAND.length)throw{message:"Denenen tüm modellerde kota yok: "+TRIED.join(", ")};
+ CAND=n.filter(x=>!TRIED.includes(x));if(!CAND.length)throw{fallback:1,message:"Denenen tüm modellerde kota yok: "+TRIED.join(", ")};
  $("model").value=CAND[0];save();return CAND[0];
+}
+async function orPick(k){
+ const r=await fetch("https://openrouter.ai/api/v1/models");const j=await r.json();
+ const free=(j.data||[]).filter(m=>m.pricing&&+m.pricing.prompt===0&&+m.pricing.completion===0&&!/vision|embed|guard/i.test(m.id));
+ free.sort((a,b)=>(/coder|qwen|deepseek|kimi|glm/i.test(b.id)-/coder|qwen|deepseek|kimi|glm/i.test(a.id))||((b.context_length||0)-(a.context_length||0)));
+ if(!free.length)throw{message:"OpenRouter'da ücretsiz model bulunamadı."};
+ $("ormodel").value=free[0].id;save();return free[0].id;
+}
+async function orCall(prompt){
+ const k=$("orkey").value.trim();const model=$("ormodel").value.trim()||await orPick(k);
+ $("status").textContent="Yedek servis (OpenRouter: "+model+") yazıyor…";
+ const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model,messages:[{role:"user",content:prompt}],max_tokens:16000})});
+ const j=await res.json();
+ if(!res.ok||j.error){if(res.status===404||/not.*(found|exist)/i.test((j.error&&j.error.message)||"")){$("ormodel").value="";save()}throw{message:"OpenRouter ("+model+"): "+((j.error&&j.error.message)||res.status)}}
+ const c=j.choices&&j.choices[0];return{text:(c&&c.message&&c.message.content)||"",truncated:c&&c.finish_reason==="length"};
+}
+async function sample(prompt,retry,files,web){
+ const ok=$("orkey").value.trim();
+ try{return await gem(prompt,retry,files,web)}
+ catch(e){if(!e.fallback||!ok){if(e.fallback&&!$("key").value.trim())e.message="Ayarlar'a en az bir API anahtarı gir.";throw e}
+  if(files&&files.length)log("⚠️ Yedek servis dosyaları göremez, sadece yazı gönderildi.");
+  return await orCall(prompt)}
 }
 let F=[];
 const mimeOf=f=>f.type&&!/javascript|json|html|css|markdown/.test(f.type)?f.type:(/^(image|video)\//.test(f.type)?f.type:/\.pdf$/i.test(f.name)?"application/pdf":"text/plain");
 function drawF(){const el=$("flist");el.textContent="";F.forEach((f,i)=>{const d=document.createElement("div"),s=document.createElement("span"),x=document.createElement("button");s.textContent=(/^video/.test(f.type)?"🎬 ":/^image/.test(f.type)?"🖼️ ":"📄 ")+f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";x.textContent="✕";x.onclick=()=>{F.splice(i,1);drawF()};d.append(s,x);el.append(d)})}
 $("files").onchange=e=>{for(const f of e.target.files){if(F.reduce((a,b)=>a+b.size,0)+f.size>14*1048576){$("status").textContent=f.name+" çok büyük, toplam 14 MB sınırı var.";continue}F.push(f)}e.target.value="";drawF()};
 const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(f)});
-async function sample(prompt,retry,files,web){
+async function gem(prompt,retry,files,web){
  const key=$("key").value.trim();
- if(!key)throw{message:"Önce Ayarlar'a API anahtarını gir."};
+ if(!key)throw{fallback:1,message:"Gemini anahtarı yok."};
  const model=$("model").value.trim()||await pickModel(key);
  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({...(web?{tools:[{url_context:{}}]}:{}),contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
  const j=await res.json();
- if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files,web)}
+ if(res.status===404&&!retry){$("model").value="";return gem(prompt,true,files,web)}
  const em=(j.error&&(j.error.message+" "+j.error.status))||"";
- if(res.status>=500||/high demand|overloaded|UNAVAILABLE|try again later/i.test(em)){BUSY[model]=(BUSY[model]||0)+1;if(BUSY[model]<=2){$("status").textContent="Google yoğun, "+(BUSY[model]*5)+" sn sonra tekrar deneniyor…";await new Promise(r=>setTimeout(r,BUSY[model]*5000));return sample(prompt,true,files,web)}if(TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" yoğun, başka model deneniyor…";return sample(prompt,true,files,web)}}
- if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files,web)}throw{message:"Kota ("+model+", denenen: "+(TRIED.join(", ")||"-")+"): "+((m.match(/Quota exceeded[\s\S]*/)||[m])[0]).replace(/\s+/g," ").slice(0,500)}}
+ if(res.status>=500||/high demand|overloaded|UNAVAILABLE|try again later/i.test(em)){throw{fallback:1,message:"Google şu an yoğun ("+model+"). Biraz sonra tekrar dene."}}
+ if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return gem(prompt,true,files,web)}throw{fallback:1,message:"Kota ("+model+", denenen: "+(TRIED.join(", ")||"-")+"): "+((m.match(/Quota exceeded[\s\S]*/)||[m])[0]).replace(/\s+/g," ").slice(0,500)}}
  if(!res.ok)throw{message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
