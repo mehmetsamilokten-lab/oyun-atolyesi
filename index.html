@@ -37,7 +37,9 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </details>
 <textarea id="p" placeholder="Örn: İki kişilik, aynı ekranda oynanan bomba atma oyunu yap. Oyuncu 1: WASD, Oyuncu 2: ok tuşları"></textarea>
 <button id="make">Yeni oyun yap</button>
-<button id="edit" class="alt" disabled>Mevcut oyunu değiştir</button>
+<button id="add" class="alt">➕ Değişikliği listeye ekle</button>
+<div id="queue" style="font-size:13px"></div>
+<button id="edit" class="alt" disabled>🚀 Listeyi toplu uygula</button>
 <div style="border:1px solid #333;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px">
 <b style="font-size:13px">🎯 Oyun adından benzerini yap</b>
 <input id="gname" placeholder="Örn: Bombanana, Flappy Bird, Tetris" style="background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font-size:15px">
@@ -87,16 +89,20 @@ if(code)show();
 function log(t){const d=document.createElement("div");d.textContent=t;$("log").prepend(d)}
 function show(){$("view").srcdoc=code;$("edit").disabled=$("copy").disabled=$("gh").disabled=!code;try{localStorage.setItem("oyun_kod",code)}catch(e){}}
 function extract(t){const m=t.match(/```(?:html)?\s*([\s\S]*?)```/);if(m)t=m[1];const i=t.search(/<!DOCTYPE|<html/i);return i>=0?t.slice(i).trim():t.trim()}
+let Q=[];try{Q=JSON.parse(localStorage.getItem("oyun_q")||"[]")}catch(e){}
+function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#2b2e3d";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Listeyi toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;try{localStorage.setItem("oyun_q",JSON.stringify(Q))}catch(e){}}
+$("add").onclick=()=>{const t=$("p").value.trim();if(!t)return;Q.push(t);$("p").value="";drawQ();$("status").textContent=Q.length<2?"Listeye eklendi. Birkaç tane biriktirip toplu uygula.":"Listede "+Q.length+" değişiklik var."};
 async function run(editMode,likeName){
- const req=likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
+ if(editMode&&!Q.length)return;
+ const req=editMode?"Şu değişikliklerin HEPSİNİ yap:\n"+Q.map((t,i)=>(i+1)+". "+t).join("\n"):likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
  busy=true;$("make").disabled=$("edit").disabled=true;$("status").textContent="Yazılıyor…";
  const input=editMode?SYS+"\n\nMevcut kod:\n"+code+"\n\nŞu değişikliği yap ve dosyanın TAMAMINI döndür: "+req:SYS+"\n\nİstek: "+req;
  try{
   const r=await sample(input);
-  code=extract(r.text);show();log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
+  code=extract(r.text);show();if(editMode&&!r.truncated)Q=[];log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
   $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
  }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
- busy=false;$("make").disabled=false;$("edit").disabled=!code;
+ busy=false;$("make").disabled=false;drawQ();
 }
 $("make").onclick=()=>run(false);
 $("edit").onclick=()=>run(true);
@@ -119,6 +125,7 @@ $("gh").onclick=async()=>{
   log("⬆️ "+link);$("status").textContent="Yüklendi! 1-2 dk sonra: "+link;
  }catch(e){$("status").textContent="GitHub hatası: "+e.message}
 };
+drawQ();
 document.querySelectorAll(".ideas button").forEach(b=>b.onclick=()=>{$("p").value=b.dataset.i});
 </script>
 </body>
