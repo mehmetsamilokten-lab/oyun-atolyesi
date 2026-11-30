@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oyun Atölyesi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#12131a;color:#eee;display:flex;flex-direction:column;height:100vh}
+header{padding:10px 14px;background:#1c1e29;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0 8px 0 0}
+main{flex:1;display:flex;min-height:0}
+#side{width:340px;max-width:100%;padding:12px;display:flex;flex-direction:column;gap:8px;background:#181a23}
+textarea{width:100%;height:110px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font-size:15px;resize:vertical}
+button{background:#5b6cff;color:#fff;border:0;border-radius:8px;padding:10px;font-size:15px;cursor:pointer}
+button.alt{background:#2b2e3d}
+button:disabled{opacity:.5;cursor:default}
+#log{flex:1;overflow:auto;font-size:13px;color:#aab}
+#log div{padding:6px 0;border-bottom:1px solid #262838}
+#status{font-size:13px;color:#8f8}
+iframe{flex:1;border:0;background:#fff;min-width:0}
+.ideas{display:flex;flex-wrap:wrap;gap:6px}
+.ideas button{font-size:12px;padding:6px 8px;background:#2b2e3d}
+@media(max-width:700px){main{flex-direction:column}#side{width:100%}iframe{min-height:60vh}}
+</style>
+</head>
+<body>
+<header><h1>🎮 Oyun Atölyesi</h1><span id="status">Ne yapmak istediğini yaz.</span></header>
+<main>
+<section id="side">
+<details id="set"><summary style="cursor:pointer;font-size:13px">🔑 Ayarlar (API anahtarı)</summary>
+<input id="key" type="password" placeholder="Gemini API anahtarını yapıştır" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
+<input id="model" placeholder="Model" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
+<small style="color:#889">Ücretsiz anahtar: aistudio.google.com → "Get API key". Anahtar sadece bu tarayıcıda saklanır.</small>
+</details>
+<textarea id="p" placeholder="Örn: İki kişilik, aynı ekranda oynanan bomba atma oyunu yap. Oyuncu 1: WASD, Oyuncu 2: ok tuşları"></textarea>
+<button id="make">Yeni oyun yap</button>
+<button id="edit" class="alt" disabled>Mevcut oyunu değiştir</button>
+<div style="border:1px solid #333;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px">
+<b style="font-size:13px">🎯 Oyun adından benzerini yap</b>
+<input id="gname" placeholder="Örn: Bombanana, Flappy Bird, Tetris" style="background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font-size:15px">
+<button id="like">Benzerini üret</button>
+</div>
+<div class="ideas">
+<button data-i="İki kişilik aynı ekranda pong oyunu, dokunmatik ve klavye destekli">Pong</button>
+<button data-i="Basit yılan oyunu, tablette kaydırma ile oynanabilsin">Yılan</button>
+<button data-i="İki kişilik XOX oyunu, skor tablolu">XOX</button>
+<button data-i="Hafıza kart eşleştirme oyunu, emojili">Hafıza</button>
+</div>
+<button id="copy" class="alt" disabled>Kodu kopyala</button>
+<div id="log"></div>
+</section>
+<iframe id="view" sandbox="allow-scripts" title="Oyun önizleme"></iframe>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let code="",busy=false;
+const SYS="Sen bir oyun/uygulama geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane/resim kullanma. Hem klavye hem dokunmatik (tablet) desteklesin, ekrana sığsın, Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
+try{code=localStorage.getItem("oyun_kod")||"";$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"gemini-2.5-flash"}catch(e){}
+if(!$("key").value)$("set").open=true;
+$("key").onchange=$("model").onchange=()=>{try{localStorage.setItem("oyun_key",$("key").value.trim());localStorage.setItem("oyun_model",$("model").value.trim())}catch(e){}};
+async function sample(prompt){
+ const key=$("key").value.trim(),model=$("model").value.trim()||"gemini-2.5-flash";
+ if(!key)throw{message:"Önce Ayarlar'a API anahtarını gir."};
+ const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
+ const j=await res.json();
+ if(!res.ok)throw{code:res.status===429?"rate_limited":"",message:(j.error&&j.error.message)||res.status};
+ const c=j.candidates&&j.candidates[0];
+ return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
+}
+if(code)show();
+function log(t){const d=document.createElement("div");d.textContent=t;$("log").prepend(d)}
+function show(){$("view").srcdoc=code;$("edit").disabled=!code;$("copy").disabled=!code;try{localStorage.setItem("oyun_kod",code)}catch(e){}}
+function extract(t){const m=t.match(/```(?:html)?\s*([\s\S]*?)```/);if(m)t=m[1];const i=t.search(/<!DOCTYPE|<html/i);return i>=0?t.slice(i).trim():t.trim()}
+async function run(editMode,likeName){
+ const req=likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
+ busy=true;$("make").disabled=$("edit").disabled=true;$("status").textContent="Yazılıyor…";
+ const input=editMode?SYS+"\n\nMevcut kod:\n"+code+"\n\nŞu değişikliği yap ve dosyanın TAMAMINI döndür: "+req:SYS+"\n\nİstek: "+req;
+ try{
+  const r=await sample(input);
+  code=extract(r.text);show();log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
+  $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
+ }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
+ busy=false;$("make").disabled=false;$("edit").disabled=!code;
+}
+$("make").onclick=()=>run(false);
+$("edit").onclick=()=>run(true);
+$("like").onclick=()=>{const n=$("gname").value.trim();if(n)run(false,n)};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);$("status").textContent="Kod kopyalandı."}catch(e){$("status").textContent="Kopyalanamadı."}};
+document.querySelectorAll(".ideas button").forEach(b=>b.onclick=()=>{$("p").value=b.dataset.i});
+</script>
+</body>
+</html>
