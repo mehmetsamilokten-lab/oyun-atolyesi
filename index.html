@@ -6,55 +6,76 @@
 <title>Oyun Atölyesi</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:#12131a;color:#eee;display:flex;flex-direction:column;height:100vh}
-header{padding:10px 14px;background:#1c1e29;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-h1{font-size:18px;margin:0 8px 0 0}
+:root{--bg:#0f1017;--panel:#161824;--card:#1d2030;--line:#2a2e42;--txt:#e9eaf2;--mut:#8b90a8;--acc:#6c7bff;--acc2:#a35bff}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);display:flex;flex-direction:column;height:100vh}
+header{padding:12px 18px;background:linear-gradient(90deg,#1a1d2e,#221a33);border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+h1{font-size:19px;margin:0;background:linear-gradient(90deg,#9aa5ff,#d39bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#status{font-size:13px;color:#7ee2a8;background:#13261d;padding:4px 10px;border-radius:20px}
 main{flex:1;display:flex;min-height:0}
-#side{width:340px;max-width:100%;padding:12px;display:flex;flex-direction:column;gap:8px;background:#181a23}
-textarea{width:100%;height:110px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font-size:15px;resize:vertical}
-button{background:#5b6cff;color:#fff;border:0;border-radius:8px;padding:10px;font-size:15px;cursor:pointer}
-button.alt{background:#2b2e3d}
-button:disabled{opacity:.5;cursor:default}
-#log{flex:1;overflow:auto;font-size:13px;color:#aab}
-#log div{padding:6px 0;border-bottom:1px solid #262838}
-#status{font-size:13px;color:#8f8}
-iframe{flex:1;border:0;background:#fff;min-width:0}
+#side{width:360px;max-width:100%;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 2px;font-weight:600}
+textarea,input{width:100%;background:#0c0d14;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;font-family:inherit;outline:none;transition:border-color .15s}
+textarea{height:96px;resize:vertical}
+textarea:focus,input:focus{border-color:var(--acc)}
+button{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;cursor:pointer;transition:transform .1s,filter .15s}
+button:hover:not(:disabled){filter:brightness(1.1)}
+button:active:not(:disabled){transform:scale(.97)}
+button.alt{background:#262a3d;font-weight:500}
+button:disabled{opacity:.4;cursor:default}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ideas{display:flex;flex-wrap:wrap;gap:6px}
-.ideas button{font-size:12px;padding:6px 8px;background:#2b2e3d}
-@media(max-width:700px){main{flex-direction:column}#side{width:100%}iframe{min-height:60vh}}
+.ideas button{font-size:12px;padding:5px 11px;background:#262a3d;border-radius:20px;font-weight:500}
+#queue:empty::before{content:"Henüz değişiklik yok";color:var(--mut);font-size:12px}
+#queue{font-size:13px}
+#queue>div{background:#13151f;border-radius:8px;padding:6px 8px!important;margin-bottom:4px}
+details summary{cursor:pointer;font-size:13px;color:var(--mut);list-style:none}
+details[open] summary{margin-bottom:8px}
+details input{margin-bottom:6px}
+small{color:var(--mut);font-size:11px;line-height:1.4}
+#log{font-size:12px;color:var(--mut);max-height:160px;overflow:auto}
+#log:empty::before{content:"Henüz işlem yok"}
+#log div{padding:5px 0;border-bottom:1px solid var(--line);word-break:break-all}
+iframe{flex:1;border:0;background:#fff;min-width:0}
+@media(max-width:700px){main{flex-direction:column}#side{width:100%;border-right:0;max-height:none}iframe{min-height:65vh}}
 </style>
 </head>
 <body>
 <header><h1>🎮 Oyun Atölyesi</h1><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
-<details id="set"><summary style="cursor:pointer;font-size:13px">🔑 Ayarlar (API anahtarı)</summary>
-<input id="key" type="password" placeholder="Gemini API anahtarını yapıştır" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
-<input id="model" placeholder="Model" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
-<input id="repo" placeholder="GitHub: kullaniciadi/repo-adi" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
-<input id="ghtok" type="password" placeholder="GitHub token (Contents: Read and write)" style="width:100%;margin-top:6px;background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px">
-<small style="color:#889">Model boş kalırsa otomatik seçilir. Ücretsiz anahtar: aistudio.google.com → "Get API key". Anahtar sadece bu tarayıcıda saklanır.</small>
-</details>
-<textarea id="p" placeholder="Örn: İki kişilik, aynı ekranda oynanan bomba atma oyunu yap. Oyuncu 1: WASD, Oyuncu 2: ok tuşları"></textarea>
+<div class="card"><h2>✨ Yeni oyun</h2>
+<textarea id="p" placeholder="Örn: İki kişilik, aynı ekranda oynanan bomba atma oyunu. Oyuncu 1: WASD, Oyuncu 2: ok tuşları"></textarea>
+<div class="ideas">
+<button data-i="İki kişilik aynı ekranda pong oyunu, dokunmatik ve klavye destekli">🏓 Pong</button>
+<button data-i="Basit yılan oyunu, tablette kaydırma ile oynanabilsin">🐍 Yılan</button>
+<button data-i="İki kişilik XOX oyunu, skor tablolu">❌ XOX</button>
+<button data-i="Hafıza kart eşleştirme oyunu, emojili">🧠 Hafıza</button>
+</div>
 <button id="make">Yeni oyun yap</button>
-<button id="add" class="alt">➕ Değişikliği listeye ekle</button>
-<div id="queue" style="font-size:13px"></div>
-<button id="edit" class="alt" disabled>🚀 Listeyi toplu uygula</button>
-<div style="border:1px solid #333;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px">
-<b style="font-size:13px">🎯 Oyun adından benzerini yap</b>
-<input id="gname" placeholder="Örn: Bombanana, Flappy Bird, Tetris" style="background:#0e0f15;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font-size:15px">
+</div>
+<div class="card"><h2>✏️ Değişiklik listesi</h2>
+<div id="queue"></div>
+<div class="row"><button id="add" class="alt">➕ Listeye ekle</button><button id="edit" disabled>🚀 Toplu uygula</button></div>
+<small>Yazı kutusuna değişikliği yaz, listeye ekle. Birkaç tane birikince tek seferde uygula.</small>
+</div>
+<div class="card"><h2>🎯 Oyun adından benzerini yap</h2>
+<input id="gname" placeholder="Örn: Bombanana, Flappy Bird, Tetris">
 <button id="like">Benzerini üret</button>
 </div>
-<div class="ideas">
-<button data-i="İki kişilik aynı ekranda pong oyunu, dokunmatik ve klavye destekli">Pong</button>
-<button data-i="Basit yılan oyunu, tablette kaydırma ile oynanabilsin">Yılan</button>
-<button data-i="İki kişilik XOX oyunu, skor tablolu">XOX</button>
-<button data-i="Hafıza kart eşleştirme oyunu, emojili">Hafıza</button>
+<div class="card"><h2>📦 Kaydet ve paylaş</h2>
+<div class="row"><button id="copy" class="alt" disabled>📋 Kodu kopyala</button><button id="paste" class="alt">📥 Kodu aç</button></div>
+<button id="gh" disabled>⬆️ GitHub'a kaydet</button>
+<small>"Kodu aç": başka yerde yapılmış oyunun HTML kodunu yazı kutusuna yapıştırıp bas.</small>
 </div>
-<button id="copy" class="alt" disabled>Kodu kopyala</button>
-<button id="paste" class="alt">Yazı kutusundaki kodu aç (başka yerde yaptığın oyun)</button>
-<button id="gh" class="alt" disabled>⬆️ GitHub'a kaydet</button>
-<div id="log"></div>
+<div class="card"><details id="set"><summary>🔑 Ayarlar</summary>
+<input id="key" type="password" placeholder="Gemini API anahtarı">
+<input id="model" placeholder="Model (boş = otomatik)">
+<input id="repo" placeholder="GitHub: kullaniciadi/repo-adi">
+<input id="ghtok" type="password" placeholder="GitHub token">
+<small>Ücretsiz anahtar: aistudio.google.com → "Get API key". Bilgiler sadece bu tarayıcıda saklanır.</small>
+</details></div>
+<div class="card"><h2>🕘 Geçmiş</h2><div id="log"></div></div>
 </section>
 <iframe id="view" sandbox="allow-scripts" title="Oyun önizleme"></iframe>
 </main>
@@ -90,7 +111,7 @@ function log(t){const d=document.createElement("div");d.textContent=t;$("log").p
 function show(){$("view").srcdoc=code;$("edit").disabled=$("copy").disabled=$("gh").disabled=!code;try{localStorage.setItem("oyun_kod",code)}catch(e){}}
 function extract(t){const m=t.match(/```(?:html)?\s*([\s\S]*?)```/);if(m)t=m[1];const i=t.search(/<!DOCTYPE|<html/i);return i>=0?t.slice(i).trim():t.trim()}
 let Q=[];try{Q=JSON.parse(localStorage.getItem("oyun_q")||"[]")}catch(e){}
-function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#2b2e3d";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Listeyi toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;try{localStorage.setItem("oyun_q",JSON.stringify(Q))}catch(e){}}
+function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#262a3d;font-size:12px";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;try{localStorage.setItem("oyun_q",JSON.stringify(Q))}catch(e){}}
 $("add").onclick=()=>{const t=$("p").value.trim();if(!t)return;Q.push(t);$("p").value="";drawQ();$("status").textContent=Q.length<2?"Listeye eklendi. Birkaç tane biriktirip toplu uygula.":"Listede "+Q.length+" değişiklik var."};
 async function run(editMode,likeName){
  if(editMode&&!Q.length)return;
