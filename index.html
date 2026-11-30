@@ -23,6 +23,8 @@ button:hover:not(:disabled){filter:brightness(1.1)}
 button:active:not(:disabled){transform:scale(.97)}
 button.alt{background:#262a3d;font-weight:500}
 button:disabled{opacity:.4;cursor:default}
+select{width:100%;background:#0c0d14;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ideas{display:flex;flex-wrap:wrap;gap:6px}
 .ideas button{font-size:12px;padding:5px 11px;background:#262a3d;border-radius:20px;font-weight:500}
@@ -44,6 +46,10 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <header><h1>🎮 Oyun Atölyesi</h1><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
+<div class="card"><h2>📁 Oyunlarım</h2>
+<select id="proj"></select>
+<div class="row3"><button id="pnew" class="alt">➕ Yeni</button><button id="pren" class="alt">✏️ Ad</button><button id="pdel" class="alt">🗑️ Sil</button></div>
+</div>
 <div class="card"><h2>✨ Yeni oyun</h2>
 <textarea id="p" placeholder="Örn: İki kişilik, aynı ekranda oynanan bomba atma oyunu. Oyuncu 1: WASD, Oyuncu 2: ok tuşları"></textarea>
 <div class="ideas">
@@ -83,7 +89,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 const $=id=>document.getElementById(id);
 let code="",busy=false;
 const SYS="Sen bir oyun/uygulama geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane/resim kullanma. Hem klavye hem dokunmatik (tablet) desteklesin, ekrana sığsın, Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
-try{code=localStorage.getItem("oyun_kod")||"";$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
+try{$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
 if(!$("key").value)$("set").open=true;
 const save=()=>{try{["key","model","repo","ghtok"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
 $("key").onchange=$("model").onchange=$("repo").onchange=$("ghtok").onchange=save;
@@ -106,16 +112,27 @@ async function sample(prompt,retry){
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
 }
-if(code)show();
-function log(t){const d=document.createElement("div");d.textContent=t;$("log").prepend(d)}
-function show(){$("view").srcdoc=code;$("edit").disabled=$("copy").disabled=$("gh").disabled=!code;try{localStorage.setItem("oyun_kod",code)}catch(e){}}
+let P=[],ci=0,Q=[];
+try{P=JSON.parse(localStorage.getItem("oyun_projeler")||"[]")}catch(e){}
+if(!P.length){let c="",q=[];try{c=localStorage.getItem("oyun_kod")||"";q=JSON.parse(localStorage.getItem("oyun_q")||"[]")}catch(e){}P=[{name:"Oyun 1",code:c,q:q,log:[]}]}
+try{ci=Math.min(+localStorage.getItem("oyun_ci")||0,P.length-1)}catch(e){}
+function persist(){P[ci].code=code;P[ci].q=Q;try{localStorage.setItem("oyun_projeler",JSON.stringify(P));localStorage.setItem("oyun_ci",ci)}catch(e){$("status").textContent="Hafıza doldu, eski oyunları sil."}}
+function drawP(){const sel=$("proj");sel.textContent="";P.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=(p.code?"🎮 ":"📄 ")+p.name;sel.append(o)});sel.value=ci}
+function load(i){if(busy)return;persist();ci=i;code=P[ci].code||"";Q=P[ci].q||[];$("view").srcdoc=code||"<body style='font-family:sans-serif;color:#888;display:grid;place-items:center;height:90vh'>Boş oyun — soldan bir şey yap</body>";$("edit").disabled=$("copy").disabled=$("gh").disabled=!code;$("log").textContent="";(P[ci].log||[]).forEach(t=>{const d=document.createElement("div");d.textContent=t;$("log").append(d)});drawP();drawQ()}
+function newP(name){persist();P.push({name:name||"Oyun "+(P.length+1),code:"",q:[],log:[]});load(P.length-1)}
+function log(t){const d=document.createElement("div");d.textContent=t;$("log").prepend(d);(P[ci].log=P[ci].log||[]).unshift(t);P[ci].log.length=Math.min(P[ci].log.length,30);persist()}
+function show(){$("view").srcdoc=code;$("edit").disabled=$("copy").disabled=$("gh").disabled=!code;persist();drawP()}
+$("proj").onchange=e=>load(+e.target.value);
+$("pnew").onclick=()=>newP();
+$("pren").onclick=()=>{const n=prompt("Yeni ad:",P[ci].name);if(n&&n.trim()){P[ci].name=n.trim().slice(0,40);persist();drawP()}};
+$("pdel").onclick=()=>{if(busy||!confirm("\""+P[ci].name+"\" silinsin mi? Geri alınamaz."))return;P.splice(ci,1);if(!P.length)P.push({name:"Oyun 1",code:"",q:[],log:[]});ci=Math.max(0,ci-1);code=P[ci].code;Q=P[ci].q||[];try{localStorage.setItem("oyun_projeler",JSON.stringify(P))}catch(e){}load(ci)};
 function extract(t){const m=t.match(/```(?:html)?\s*([\s\S]*?)```/);if(m)t=m[1];const i=t.search(/<!DOCTYPE|<html/i);return i>=0?t.slice(i).trim():t.trim()}
-let Q=[];try{Q=JSON.parse(localStorage.getItem("oyun_q")||"[]")}catch(e){}
-function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#262a3d;font-size:12px";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;try{localStorage.setItem("oyun_q",JSON.stringify(Q))}catch(e){}}
+function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#262a3d;font-size:12px";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;persist()}
 $("add").onclick=()=>{const t=$("p").value.trim();if(!t)return;Q.push(t);$("p").value="";drawQ();$("status").textContent=Q.length<2?"Listeye eklendi. Birkaç tane biriktirip toplu uygula.":"Listede "+Q.length+" değişiklik var."};
 async function run(editMode,likeName){
  if(editMode&&!Q.length)return;
  const req=editMode?"Şu değişikliklerin HEPSİNİ yap:\n"+Q.map((t,i)=>(i+1)+". "+t).join("\n"):likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
+ if(!editMode&&code)newP(likeName?likeName+" benzeri":req.slice(0,28));
  busy=true;$("make").disabled=$("edit").disabled=true;$("status").textContent="Yazılıyor…";
  const input=editMode?SYS+"\n\nMevcut kod:\n"+code+"\n\nŞu değişikliği yap ve dosyanın TAMAMINI döndür: "+req:SYS+"\n\nİstek: "+req;
  try{
@@ -129,11 +146,11 @@ $("make").onclick=()=>run(false);
 $("edit").onclick=()=>run(true);
 $("like").onclick=()=>{const n=$("gname").value.trim();if(n)run(false,n)};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);$("status").textContent="Kod kopyalandı."}catch(e){$("status").textContent="Kopyalanamadı."}};
-$("paste").onclick=()=>{const t=extract($("p").value);if(!/<html|<!DOCTYPE|<script|<canvas/i.test(t)){$("status").textContent="Kutuya HTML kodu yapıştır.";return}code=t;show();$("p").value="";log("📋 Yapıştırılan kod açıldı");$("status").textContent="Kod açıldı."};
+$("paste").onclick=()=>{const t=extract($("p").value);if(!/<html|<!DOCTYPE|<script|<canvas/i.test(t)){$("status").textContent="Kutuya HTML kodu yapıştır.";return}if(code)newP("Yapıştırılan");code=t;show();$("p").value="";log("📋 Yapıştırılan kod açıldı");$("status").textContent="Kod açıldı."};
 $("gh").onclick=async()=>{
  const repo=$("repo").value.trim(),tok=$("ghtok").value.trim();
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){$("set").open=true;$("status").textContent="Ayarlar'a GitHub repo ve token gir.";return}
- let name=(prompt("Oyunun adı (dosya adı):","oyun")||"").toLowerCase().replace(/ı/g,"i").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
+ let name=(prompt("Oyunun adı (dosya adı):",P[ci].name)||"").toLowerCase().replace(/ı/g,"i").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ö/g,"o").replace(/ç/g,"c").replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
  if(!name)return;
  const url="https://api.github.com/repos/"+repo+"/contents/oyunlar/"+name+".html",h={Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"};
  $("status").textContent="GitHub'a yükleniyor…";
@@ -146,7 +163,7 @@ $("gh").onclick=async()=>{
   log("⬆️ "+link);$("status").textContent="Yüklendi! 1-2 dk sonra: "+link;
  }catch(e){$("status").textContent="GitHub hatası: "+e.message}
 };
-drawQ();
+code=P[ci].code||"";Q=P[ci].q||[];load(ci);
 document.querySelectorAll(".ideas button").forEach(b=>b.onclick=()=>{$("p").value=b.dataset.i});
 </script>
 </body>
