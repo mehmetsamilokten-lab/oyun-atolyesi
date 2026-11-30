@@ -48,7 +48,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </style>
 </head>
 <body>
-<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v7</small><span id="status">Ne yapmak istediğini yaz.</span></header>
+<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v8</small><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
 <div class="card"><h2>📁 Oyunlarım</h2>
@@ -128,7 +128,7 @@ async function sample(prompt,retry,files,web){
  if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files,web)}
  const em=(j.error&&(j.error.message+" "+j.error.status))||"";
  if(res.status>=500||/high demand|overloaded|UNAVAILABLE|try again later/i.test(em)){BUSY[model]=(BUSY[model]||0)+1;if(BUSY[model]<=2){$("status").textContent="Google yoğun, "+(BUSY[model]*5)+" sn sonra tekrar deneniyor…";await new Promise(r=>setTimeout(r,BUSY[model]*5000));return sample(prompt,true,files,web)}if(TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" yoğun, başka model deneniyor…";return sample(prompt,true,files,web)}}
- if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files,web)}throw{message:"Google kota hatası ("+model+"): "+m.slice(0,300)}}
+ if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files,web)}throw{message:"Kota ("+model+", denenen: "+(TRIED.join(", ")||"-")+"): "+((m.match(/Quota exceeded[\s\S]*/)||[m])[0]).replace(/\s+/g," ").slice(0,500)}}
  if(!res.ok)throw{message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
