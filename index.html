@@ -48,7 +48,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </style>
 </head>
 <body>
-<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v9</small><span id="status">Ne yapmak istediğini yaz.</span></header>
+<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v10</small><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
 <div class="card"><h2>📁 Oyunlarım</h2>
@@ -101,7 +101,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <script>
 const $=id=>document.getElementById(id);
 let code="",busy=false;
-const SYS="Sen bir oyun, uygulama ve web sitesi geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane kullanma; resim gerekiyorsa CSS, SVG veya emoji ile çiz. Oyunsa hem klavye hem dokunmatik (tablet) desteklesin ve ekrana sığsın. Web sitesiyse modern, şık, mobil ve tablet uyumlu (responsive) olsun, menü ve bölümler çalışsın. Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
+const SYS="Sen bir oyun, uygulama ve web sitesi geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane kullanma; resim gerekiyorsa CSS, SVG veya emoji ile çiz. Oyunsa hem klavye hem dokunmatik (tablet) desteklesin ve ekrana sığsın. Web sitesiyse modern, şık, mobil ve tablet uyumlu (responsive) olsun, menü ve bölümler çalışsın. Türkçe arayüz olsun. Kodu kısa ve öz tut (gereksiz yorum yok, en fazla ~700 satır). Açıklama yazma, sadece kod.";
 try{$("orkey").value=localStorage.getItem("oyun_orkey")||"";$("ormodel").value=localStorage.getItem("oyun_ormodel")||"";$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
 if(!$("key").value&&!$("orkey").value)$("set").open=true;
 const save=()=>{try{["key","model","repo","ghtok","orkey","ormodel"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
@@ -184,6 +184,11 @@ async function run(editMode,likeName,isUrl){
   let parts=[],extra="";
   if(F.length){$("status").textContent="Dosyalar hazırlanıyor…";for(const f of F)parts.push({inline_data:{mime_type:mimeOf(f),data:await b64(f)}});extra="\n\nEKLİ DOSYALAR: Kullanıcı örnek video/resim/dosya ekledi ("+F.map(f=>f.name).join(", ")+"). Önce bunları dikkatle incele: oynanış, kurallar, kontroller, görünüm, renkler, efektler, ekran düzeni. Çıkardığın dersleri oyuna uygula (isim, logo ve karakterleri birebir kopyalama). Bu bir istekse ona göre, değişiklik ise mevcut koda uygula.";$("status").textContent="Yazılıyor…"}
   TRIED=[];BUSY={};let r;try{r=await sample(input+extra,false,parts,isUrl)}catch(e){if(!isUrl)throw e;$("status").textContent="Site okunamadı, adressiz deneniyor…";r=await sample(input+extra,false,parts,false)}if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
+  let full=r.text,k=0;
+  while(r.truncated&&k<2){k++;$("status").textContent="Yarım kaldı, devamı yazdırılıyor ("+k+"/2)…";
+   r=await sample(SYS+"\n\nAşağıdaki HTML dosyasını yazarken yarıda kaldın. SADECE kaldığın yerden DEVAMINI yaz; önceki kısmı tekrar etme, açıklama ve ``` ekleme.\n\nİstek: "+req+"\n\nŞimdiye kadar yazılanın SON kısmı:\n"+full.slice(-6000),false,[]);
+   full+=r.text.replace(/^\s*```(?:html)?\s*/i,"").replace(/```\s*$/,"")}
+  r.text=full;
   code=extract(r.text);show();if(editMode&&!r.truncated)Q=[];log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
   $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
  }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
