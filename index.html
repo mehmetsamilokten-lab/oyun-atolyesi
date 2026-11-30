@@ -103,13 +103,15 @@ try{$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localSt
 if(!$("key").value)$("set").open=true;
 const save=()=>{try{["key","model","repo","ghtok"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
 $("key").onchange=$("model").onchange=$("repo").onchange=$("ghtok").onchange=save;
+let CAND=[],TRIED=[];
 async function pickModel(key){
  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}});const j=await r.json();
  if(!r.ok)throw{message:(j.error&&j.error.message)||r.status};
  const n=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""))
-  .filter(x=>/flash/.test(x)&&!/lite|image|tts|live|audio|exp|preview|\d{3}$/.test(x)).sort().reverse();
+  .filter(x=>/flash/.test(x)&&!/image|tts|live|audio|exp|preview|\d{3}$/.test(x)).sort().reverse().sort((a,b)=>/lite/.test(a)-/lite/.test(b));
  if(!n.length)throw{message:"Uygun model bulunamadı, Ayarlar'a model adını elle yaz."};
- $("model").value=n[0];save();return n[0];
+ CAND=n.filter(x=>!TRIED.includes(x));if(!CAND.length)throw{message:"Denenen tüm modellerde kota yok: "+TRIED.join(", ")};
+ $("model").value=CAND[0];save();return CAND[0];
 }
 let F=[];
 const mimeOf=f=>f.type&&!/javascript|json|html|css|markdown/.test(f.type)?f.type:(/^(image|video)\//.test(f.type)?f.type:/\.pdf$/i.test(f.name)?"application/pdf":"text/plain");
@@ -123,7 +125,8 @@ async function sample(prompt,retry,files){
  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
  const j=await res.json();
  if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files)}
- if(!res.ok)throw{code:res.status===429?"rate_limited":"",message:(j.error&&j.error.message)||res.status};
+ if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files)}throw{message:"Google kota hatası ("+model+"): "+m.slice(0,300)}}
+ if(!res.ok)throw{message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
 }
