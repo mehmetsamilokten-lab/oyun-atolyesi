@@ -103,7 +103,7 @@ try{$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localSt
 if(!$("key").value)$("set").open=true;
 const save=()=>{try{["key","model","repo","ghtok"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
 $("key").onchange=$("model").onchange=$("repo").onchange=$("ghtok").onchange=save;
-let CAND=[],TRIED=[];
+let CAND=[],TRIED=[],BUSY={};
 async function pickModel(key){
  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}});const j=await r.json();
  if(!r.ok)throw{message:(j.error&&j.error.message)||r.status};
@@ -125,6 +125,7 @@ async function sample(prompt,retry,files){
  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
  const j=await res.json();
  if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files)}
+ if(res.status===503||res.status===500){BUSY[model]=(BUSY[model]||0)+1;if(BUSY[model]<=2){$("status").textContent="Google yoğun, "+(BUSY[model]*5)+" sn sonra tekrar deneniyor…";await new Promise(r=>setTimeout(r,BUSY[model]*5000));return sample(prompt,true,files)}if(TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" yoğun, başka model deneniyor…";return sample(prompt,true,files)}}
  if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files)}throw{message:"Google kota hatası ("+model+"): "+m.slice(0,300)}}
  if(!res.ok)throw{message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
@@ -156,7 +157,7 @@ async function run(editMode,likeName){
  try{
   let parts=[],extra="";
   if(F.length){$("status").textContent="Dosyalar hazırlanıyor…";for(const f of F)parts.push({inline_data:{mime_type:mimeOf(f),data:await b64(f)}});extra="\n\nEKLİ DOSYALAR: Kullanıcı örnek video/resim/dosya ekledi ("+F.map(f=>f.name).join(", ")+"). Önce bunları dikkatle incele: oynanış, kurallar, kontroller, görünüm, renkler, efektler, ekran düzeni. Çıkardığın dersleri oyuna uygula (isim, logo ve karakterleri birebir kopyalama). Bu bir istekse ona göre, değişiklik ise mevcut koda uygula.";$("status").textContent="Yazılıyor…"}
-  const r=await sample(input+extra,false,parts);if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
+  TRIED=[];BUSY={};const r=await sample(input+extra,false,parts);if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
   code=extract(r.text);show();if(editMode&&!r.truncated)Q=[];log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
   $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
  }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
