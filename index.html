@@ -48,7 +48,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 </style>
 </head>
 <body>
-<header><h1>🎮 Oyun Atölyesi</h1><span id="status">Ne yapmak istediğini yaz.</span></header>
+<header><h1>🎮 Oyun Atölyesi</h1><small style="color:#8b90a8">v7</small><span id="status">Ne yapmak istediğini yaz.</span></header>
 <main>
 <section id="side">
 <div class="card"><h2>📁 Oyunlarım</h2>
@@ -61,6 +61,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <button data-i="İki kişilik aynı ekranda pong oyunu, dokunmatik ve klavye destekli">🏓 Pong</button>
 <button data-i="Basit yılan oyunu, tablette kaydırma ile oynanabilsin">🐍 Yılan</button>
 <button data-i="İki kişilik XOX oyunu, skor tablolu">❌ XOX</button>
+<button data-i="Modern, şık bir kişisel portfolyo web sitesi: giriş, hakkımda, projeler ve iletişim bölümleri">🌐 Site</button>
 <button data-i="Hafıza kart eşleştirme oyunu, emojili">🧠 Hafıza</button>
 </div>
 <button id="make">Yeni oyun yap</button>
@@ -75,8 +76,8 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <div class="row"><button id="add" class="alt">➕ Listeye ekle</button><button id="edit" disabled>🚀 Toplu uygula</button></div>
 <small>Yazı kutusuna değişikliği yaz, listeye ekle. Birkaç tane birikince tek seferde uygula.</small>
 </div>
-<div class="card"><h2>🎯 Oyun adından benzerini yap</h2>
-<input id="gname" placeholder="Örn: Bombanana, Flappy Bird, Tetris">
+<div class="card"><h2>🎯 Benzerini yap</h2>
+<input id="gname" placeholder="Oyun adı veya site adresi (https://…)">
 <button id="like">Benzerini üret</button>
 </div>
 <div class="card"><h2>📦 Kaydet ve paylaş</h2>
@@ -98,7 +99,7 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <script>
 const $=id=>document.getElementById(id);
 let code="",busy=false;
-const SYS="Sen bir oyun/uygulama geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane/resim kullanma. Hem klavye hem dokunmatik (tablet) desteklesin, ekrana sığsın, Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
+const SYS="Sen bir oyun, uygulama ve web sitesi geliştiricisisin. SADECE tek bir tam HTML dosyası döndür (<!DOCTYPE html> ile başla), CSS ve JS içinde olsun, dış kütüphane kullanma; resim gerekiyorsa CSS, SVG veya emoji ile çiz. Oyunsa hem klavye hem dokunmatik (tablet) desteklesin ve ekrana sığsın. Web sitesiyse modern, şık, mobil ve tablet uyumlu (responsive) olsun, menü ve bölümler çalışsın. Türkçe arayüz olsun. Açıklama yazma, sadece kod.";
 try{$("key").value=localStorage.getItem("oyun_key")||"";$("model").value=localStorage.getItem("oyun_model")||"";$("repo").value=localStorage.getItem("oyun_repo")||"";$("ghtok").value=localStorage.getItem("oyun_ghtok")||""}catch(e){}
 if(!$("key").value)$("set").open=true;
 const save=()=>{try{["key","model","repo","ghtok"].forEach(k=>localStorage.setItem("oyun_"+k,$(k).value.trim()))}catch(e){}};
@@ -118,15 +119,16 @@ const mimeOf=f=>f.type&&!/javascript|json|html|css|markdown/.test(f.type)?f.type
 function drawF(){const el=$("flist");el.textContent="";F.forEach((f,i)=>{const d=document.createElement("div"),s=document.createElement("span"),x=document.createElement("button");s.textContent=(/^video/.test(f.type)?"🎬 ":/^image/.test(f.type)?"🖼️ ":"📄 ")+f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";x.textContent="✕";x.onclick=()=>{F.splice(i,1);drawF()};d.append(s,x);el.append(d)})}
 $("files").onchange=e=>{for(const f of e.target.files){if(F.reduce((a,b)=>a+b.size,0)+f.size>14*1048576){$("status").textContent=f.name+" çok büyük, toplam 14 MB sınırı var.";continue}F.push(f)}e.target.value="";drawF()};
 const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(f)});
-async function sample(prompt,retry,files){
+async function sample(prompt,retry,files,web){
  const key=$("key").value.trim();
  if(!key)throw{message:"Önce Ayarlar'a API anahtarını gir."};
  const model=$("model").value.trim()||await pickModel(key);
- const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
+ const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({...(web?{tools:[{url_context:{}}]}:{}),contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
  const j=await res.json();
- if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files)}
- if(res.status===503||res.status===500){BUSY[model]=(BUSY[model]||0)+1;if(BUSY[model]<=2){$("status").textContent="Google yoğun, "+(BUSY[model]*5)+" sn sonra tekrar deneniyor…";await new Promise(r=>setTimeout(r,BUSY[model]*5000));return sample(prompt,true,files)}if(TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" yoğun, başka model deneniyor…";return sample(prompt,true,files)}}
- if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files)}throw{message:"Google kota hatası ("+model+"): "+m.slice(0,300)}}
+ if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files,web)}
+ const em=(j.error&&(j.error.message+" "+j.error.status))||"";
+ if(res.status>=500||/high demand|overloaded|UNAVAILABLE|try again later/i.test(em)){BUSY[model]=(BUSY[model]||0)+1;if(BUSY[model]<=2){$("status").textContent="Google yoğun, "+(BUSY[model]*5)+" sn sonra tekrar deneniyor…";await new Promise(r=>setTimeout(r,BUSY[model]*5000));return sample(prompt,true,files,web)}if(TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" yoğun, başka model deneniyor…";return sample(prompt,true,files,web)}}
+ if(res.status===429){const m=(j.error&&j.error.message)||"";if(/limit: ?0\b|free_tier/i.test(m)&&TRIED.length<6){TRIED.push(model);$("model").value="";$("status").textContent=model+" ücretsiz değil, başka model deneniyor…";return sample(prompt,true,files,web)}throw{message:"Google kota hatası ("+model+"): "+m.slice(0,300)}}
  if(!res.ok)throw{message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
@@ -148,16 +150,16 @@ $("pdel").onclick=()=>{if(busy||!confirm("\""+P[ci].name+"\" silinsin mi? Geri a
 function extract(t){const m=t.match(/```(?:html)?\s*([\s\S]*?)```/);if(m)t=m[1];const i=t.search(/<!DOCTYPE|<html/i);return i>=0?t.slice(i).trim():t.trim()}
 function drawQ(){const el=$("queue");el.textContent="";Q.forEach((t,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center;padding:3px 0";const s=document.createElement("span");s.style.flex="1";s.textContent=(i+1)+". "+t;const x=document.createElement("button");x.textContent="✕";x.style.cssText="padding:2px 8px;background:#262a3d;font-size:12px";x.onclick=()=>{Q.splice(i,1);drawQ()};d.append(s,x);el.append(d)});$("edit").textContent="🚀 Toplu uygula ("+Q.length+")";$("edit").disabled=!code||!Q.length||busy;persist()}
 $("add").onclick=()=>{const t=$("p").value.trim();if(!t)return;Q.push(t);$("p").value="";drawQ();$("status").textContent=Q.length<2?"Listeye eklendi. Birkaç tane biriktirip toplu uygula.":"Listede "+Q.length+" değişiklik var."};
-async function run(editMode,likeName){
+async function run(editMode,likeName,isUrl){
  if(editMode&&!Q.length)return;
- const req=editMode?"Şu değişikliklerin HEPSİNİ yap:\n"+Q.map((t,i)=>(i+1)+". "+t).join("\n"):likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
+ const req=editMode?"Şu değişikliklerin HEPSİNİ yap:\n"+Q.map((t,i)=>(i+1)+". "+t).join("\n"):isUrl?"Şu web sitesini incele: "+likeName+" . Tasarımına (renk düzeni, yerleşim, bölümler, menü, yazı tipi hissi, animasyonlar) ve işlevine benzeyen ORİJİNAL bir web sitesi yap. Sitenin adını, logosunu, marka yazılarını ve görsellerini KOPYALAMA; kendi isim ve içeriğini oluştur. Siteye erişemezsen adresten ne tür bir site olduğunu tahmin et ve ona göre yap.":likeName?"\""+likeName+"\" oyununun oynanışına (mekaniklerine) benzeyen ORİJİNAL bir oyun yap. Önce o oyunun temel mekaniklerini kendin düşün, sonra uygula. Orijinal oyunun adını, karakterlerini, logosunu, müziğini veya görsellerini KULLANMA; kendi isim ve tasarımını oluştur. Mümkünse 2 kişilik aynı ekran modu ekle.":$("p").value.trim();if(!req||busy)return;
  if(!editMode&&code)newP(likeName?likeName+" benzeri":req.slice(0,28));
  busy=true;$("make").disabled=$("edit").disabled=true;$("status").textContent="Yazılıyor…";
  const input=editMode?SYS+"\n\nMevcut kod:\n"+code+"\n\nŞu değişikliği yap ve dosyanın TAMAMINI döndür: "+req:SYS+"\n\nİstek: "+req;
  try{
   let parts=[],extra="";
   if(F.length){$("status").textContent="Dosyalar hazırlanıyor…";for(const f of F)parts.push({inline_data:{mime_type:mimeOf(f),data:await b64(f)}});extra="\n\nEKLİ DOSYALAR: Kullanıcı örnek video/resim/dosya ekledi ("+F.map(f=>f.name).join(", ")+"). Önce bunları dikkatle incele: oynanış, kurallar, kontroller, görünüm, renkler, efektler, ekran düzeni. Çıkardığın dersleri oyuna uygula (isim, logo ve karakterleri birebir kopyalama). Bu bir istekse ona göre, değişiklik ise mevcut koda uygula.";$("status").textContent="Yazılıyor…"}
-  TRIED=[];BUSY={};const r=await sample(input+extra,false,parts);if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
+  TRIED=[];BUSY={};let r;try{r=await sample(input+extra,false,parts,isUrl)}catch(e){if(!isUrl)throw e;$("status").textContent="Site okunamadı, adressiz deneniyor…";r=await sample(input+extra,false,parts,false)}if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
   code=extract(r.text);show();if(editMode&&!r.truncated)Q=[];log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
   $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
  }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
@@ -165,7 +167,7 @@ async function run(editMode,likeName){
 }
 $("make").onclick=()=>run(false);
 $("edit").onclick=()=>run(true);
-$("like").onclick=()=>{const n=$("gname").value.trim();if(n)run(false,n)};
+$("like").onclick=()=>{const n=$("gname").value.trim();if(n)run(false,n,/^https?:\/\//i.test(n))};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);$("status").textContent="Kod kopyalandı."}catch(e){$("status").textContent="Kopyalanamadı."}};
 $("paste").onclick=()=>{const t=extract($("p").value);if(!/<html|<!DOCTYPE|<script|<canvas/i.test(t)){$("status").textContent="Kutuya HTML kodu yapıştır.";return}if(code)newP("Yapıştırılan");code=t;show();$("p").value="";log("📋 Yapıştırılan kod açıldı");$("status").textContent="Kod açıldı."};
 $("gh").onclick=async()=>{
