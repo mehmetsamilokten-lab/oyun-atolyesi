@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PiyasaPusula — Canlı Piyasa Verileri</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0f17;--panel:#121926;--panel2:#182233;--line:#243044;
+  --text:#e8edf6;--muted:#8b98ad;--up:#22c58b;--down:#f0525a;--accent:#2f9bff;
+  --radius:14px;
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;
+  font-family:'Segoe UI',Inter,system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(900px 380px at 15% -10%,rgba(34,197,139,.09),transparent 60%),
+                   radial-gradient(800px 380px at 85% -10%,rgba(47,155,255,.08),transparent 60%);
+  background-repeat:no-repeat;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+a{color:inherit}
+
+/* topbar */
+.topbar{background:#080c13;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:34px}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--up);font-weight:700}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--up);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,139,.55)}70%{box-shadow:0 0 0 7px rgba(34,197,139,0)}100%{box-shadow:0 0 0 0 rgba(34,197,139,0)}}
+#clock{font-variant-numeric:tabular-nums}
+.topnav{margin-left:auto;display:flex;gap:16px}
+.topnav a{color:var(--muted);text-decoration:none}
+.topnav a:hover{color:var(--text)}
+
+/* header */
+.header{position:sticky;top:0;z-index:60;background:rgba(11,15,23,.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.header .wrap{display:flex;align-items:center;gap:22px;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800;letter-spacing:-.4px;color:#fff;text-decoration:none;white-space:nowrap}
+.logo .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#22c58b,#2f9bff);display:grid;place-items:center;color:#06121a;font-weight:900;font-size:16px}
+.logo span{color:var(--up)}
+.nav{display:flex;gap:2px}
+.nav a{color:#b9c4d6;text-decoration:none;font-size:13.5px;font-weight:600;padding:8px 12px;border-radius:9px;transition:.18s}
+.nav a:hover{background:var(--panel2);color:#fff}
+.tools{margin-left:auto;display:flex;align-items:center;gap:10px}
+.search{position:relative}
+.search input{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px 9px 32px;color:var(--text);font-size:13px;width:220px;outline:none;transition:.2s;font-family:inherit}
+.search input:focus{border-color:var(--accent);width:250px;background:#0f1725}
+.search::before{content:'🔍';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:11px;opacity:.65}
+.btn-primary{background:linear-gradient(135deg,#22c58b,#159c6d);color:#04140e;border:0;font-weight:800;font-size:13px;padding:9px 16px;border-radius:10px;cursor:pointer;font-family:inherit;transition:.18s}
+.btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.burger{display:none;background:var(--panel);border:1px solid var(--line);color:var(--text);width:40px;height:38px;border-radius:10px;font-size:16px;cursor:pointer}
+
+/* ticker */
+.tickerbar{background:#0a0f18;border-bottom:1px solid var(--line);overflow:hidden}
+.ticker{display:flex;width:max-content;animation:scroll 58s linear infinite}
+.ticker:hover{animation-play-state:paused}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tick{display:inline-flex;align-items:center;gap:8px;padding:9px 20px;font-size:12.5px;border-right:1px solid rgba(255,255,255,.05);color:var(--muted);white-space:nowrap}
+.tick b{color:#cdd7e6;font-weight:700}
+.tick em{font-style:normal;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* pills */
+.pill{font-size:11.5px;font-weight:800;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums;transition:.3s;white-space:nowrap}
+.pill.up{color:var(--up);background:rgba(34,197,139,.13)}
+.pill.down{color:var(--down);background:rgba(240,82,90,.13)}
+
+/* sections */
+main{padding:20px 0 30px}
+section{scroll-margin-top:86px}
+.sec-head{display:flex;align-items:center;gap:10px;margin:28px 0 14px}
+.sec-head h2{font-size:14px;letter-spacing:.7px;text-transform:uppercase;font-weight:800}
+.sec-head h2::before{content:'';display:inline-block;width:3px;height:14px;background:var(--up);border-radius:2px;margin-right:9px;vertical-align:-2px}
+.sec-head .sub{font-size:11.5px;color:var(--muted);margin-left:auto;background:var(--panel);border:1px solid var(--line);padding:3px 9px;border-radius:20px}
+
+/* market cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px}
+.mcard{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px;transition:.2s;cursor:pointer;overflow:hidden}
+.mcard:hover{transform:translateY(-3px);border-color:#31435e;box-shadow:0 14px 26px -16px #000}
+.mcard-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);font-weight:700}
+.mcard-price{font-size:20px;font-weight:800;margin:8px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.mcard-spark{margin-top:6px;opacity:.9}
+
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs,.ranges{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button,.ranges button{background:var(--panel2);border:1px solid var(--line);color:#aeb9cb;font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:8px;cursor:pointer;transition:.15s;font-family:inherit}
+.tabs button:hover,.ranges button:hover{color:#fff;border-color:#3a4a63}
+.tabs button.active{background:rgba(34,197,139,.14);border-color:rgba(34,197,139,.45);color:var(--up)}
+.ranges button.active{background:#25334a;color:#fff;border-color:#3a4a63}
+.pricebar{display:flex;align-items:flex-end;gap:16px;margin:15px 0 8px;flex-wrap:wrap}
+.pricebar .big{font-size:30px;font-weight:800;letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.pricebar .sub{font-size:11.5px;color:var(--muted);padding-bottom:6px}
+canvas{width:100%;height:290px;display:block;touch-action:pan-y}
+
+/* table */
+.tablecard{padding:6px 6px 10px}
+table{width:100%;border-collapse:collapse}
+thead th{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);text-align:right;padding:9px 10px;font-weight:800;border-bottom:1px solid var(--line)}
+thead th:first-child{text-align:left}
+tbody td{padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.045);text-align:right;font-variant-numeric:tabular-nums}
+tbody td:first-child{text-align:left}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+tbody tr:last-child td{border-bottom:0}
+.sym{display:flex;align-items:center;gap:10px}
+.sym b{font-size:13.5px}
+.sym small{display:block;color:var(--muted);font-size:11.5px;font-weight:500}
+.coin{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);font-size:13px;flex:none;border:1px solid var(--line)}
+.num{font-weight:800}
+.sp{display:block;margin-left:auto}
+
+/* movers */
+.movers{list-style:none;display:flex;flex-direction:column;gap:12px}
+.mv{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:5px}
+.bar{height:5px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;transition:width .6s ease}
+.bar i.up{background:linear-gradient(90deg,rgba(34,197,139,.35),var(--up))}
+.bar i.down{background:linear-gradient(90deg,rgba(240,82,90,.35),var(--down))}
+.side-title{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:800;margin:2px 0 14px}
+
+/* news */
+.news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.news{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:.2s;cursor:pointer}
+.news:hover{transform:translateY(-4px);border-color:#31435e;box-shadow:0 16px 30px -20px #000}
+.thumb{height:108px;display:grid;place-items:center;font-size:38px;background:linear-gradient(135deg,var(--g1),var(--g2))}
+.news-body{padding:13px 14px 16px}
+.tag{font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--up)}
+.news h3{font-size:14.5px;margin:7px 0 6px;line-height:1.35}
+.news p{font-size:12.5px;color:var(--muted)}
+.news small{display:block;margin-top:9px;color:#5f6c80;font-size:11px}
+
+/* footer */
+footer{border-top:1px solid var(--line);background:#080c13;padding:28px 0 18px;margin-top:34px;font-size:12.5px;color:var(--muted)}
+.fgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:22px}
+.fgrid h4{color:#d3dcea;font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px}
+.fgrid a{display:block;color:var(--muted);text-decoration:none;padding:3px 0}
+.fgrid a:hover{color:var(--up)}
+.fbrand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:16px;margin-bottom:8px}
+.dis{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.05);font-size:11.5px;color:#5f6c80;line-height:1.6}
+
+/* flash */
+.flash-up{animation:fu .75s ease-out}
+.flash-down{animation:fd .75s ease-out}
+@keyframes fu{0%{color:var(--up)}100%{color:inherit}}
+@keyframes fd{0%{color:var(--down)}100%{color:inherit}}
+
+/* responsive */
+@media(max-width:980px){
+  .nav{position:absolute;top:62px;left:0;right:0;background:#0f1622;border-bottom:1px solid var(--line);flex-direction:column;padding:10px 18px;display:none;gap:4px;box-shadow:0 20px 30px -20px #000}
+  .nav.open{display:flex}
+  .burger{display:block}
+  .layout{grid-template-columns:1fr}
+  .search input{width:150px}
+  .fgrid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:700px){
+  .topnav{display:none}
+  .header .wrap{height:56px;gap:12px}
+  .logo{font-size:17px}
+  .nav{top:56px}
+  .search{display:none}
+  .btn-primary{display:none}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .mcard-price{font-size:18px}
+  .pricebar .big{font-size:24px}
+  canvas{height:215px}
+  .hide-sm{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <span class="live"><i></i>CANLI</span>
+    <span id="clock">—</span>
+    <nav class="topnav">
+      <a href="#piyasalar">Piyasalar</a>
+      <a href="#doviz">Döviz</a>
+      <a href="#kripto">Kripto</a>
+      <a href="#haberler">Haberler</a>
+    </nav>
+  </div>
+</div>
+
+<header class="header">
+  <div class="wrap">
+    <a class="logo" href="#top"><span class="mark">P</span>Piyasa<span>Pusula</span></a>
+    <nav class="nav" id="nav">
+      <a href="#piyasalar">Piyasalar</a>
+      <a href="#doviz">Döviz</a>
+      <a href="#kripto">Kripto</a>
+      <a href="#haberler">Haberler</a>
+    </nav>
+    <div class="tools">
+      <div class="search"><input id="search" placeholder="Ara: BIST, USD, BTC..."></div>
+      <button class="btn-primary">Giriş Yap</button>
+      <button class="burger" id="burger" aria-label="Menü">☰</button>
+    </div>
+  </div>
+</header>
+
+<div class="tickerbar"><div class="ticker" id="ticker"></div></div>
+
+<main class="wrap" id="top">
+
+  <section id="piyasalar">
+    <div class="sec-head"><h2>Piyasa Özeti</h2><span class="sub">son 2 sn</span></div>
+    <div class="cards" id="hero"></div>
+
+    <div class="layout">
+      <div class="card">
+        <div class="card-head">
+          <div class="tabs" id="tabs"></div>
+          <div class="ranges" id="ranges"></div>
+        </div>
+        <div class="pricebar">
+          <div class="big" id="chartPrice">—</div>
+          <div class="pill up" id="chartChg">—</div>
+          <div class="sub" id="chartName">—</div>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="side-title">En Çok Yükselenler</div>
+        <ul class="movers" id="gainers"></ul>
+        <div class="side-title" style="margin-top:22px">En Çok Düşenler</div>
+        <ul class="movers" id="losers"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="doviz">
+    <div class="sec-head"><h2>Döviz Kurları</h2><span class="sub">Serbest piyasa</span></div>
+    <div class="card tablecard">
+      <table>
+        <thead><tr><th>Enstrüman</th><th>Fiyat</th><th>Değişim</th><th class="hide-sm">Grafik</th></tr></thead>
+        <tbody id="fxBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="kripto">
+    <div class="sec-head"><h2>Kripto Paralar</h2><span class="sub">7/24 açık</span></div>
+    <div class="card tablecard">
+      <table>
+        <thead><tr><th><th>Enstrüman</th><th>Fiyat</th><th>Değişim</th><th class="hide-sm">Hacim (24s)</th></tr></thead>
+        <tbody id="cryptoBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="haberler">
+    <div class="sec-head"><h2>Piyasa Haberleri</h2><span class="sub">Analiz &amp; yorum</span></div>
+    <div class="news-grid" id="news"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <div class="fbrand"><span class="mark">P</span>PiyasaPusula</div>
+        <p style="line-height:1.7;max-width:300px">Canlı piyasa verileri, döviz kurları, kripto paralar ve güncel finans haberleri tek ekranda. Sade, hızlı, mobil uyumlu.</p>
+      </div>
+      <div><h4>Piyasalar</h4><a href="#piyasalar">BIST 100</a><a href="#doviz">Döviz Kurları</a><a href="#kripto">Kripto Paralar</a><a href="#haberler">Haberler</a></div>
+      <div><h4>Kurumsal</h4><a href="#top">Hakkımızda</a><a href="#top">İletişim</a><a href="#top">Kariyer</a><a href="#top">Reklam</a></div>
+      <div><h4>Yasal</h4><a href="#top">Gizlilik</a><a href="#top">Kullanım Şartları</a><a href="#top">Çerez Politikası</a><a href="#top">KVKK</a></div>
+    </div>
+    <div class="dis">Bu sayfadaki tüm fiyat ve grafikler demo amaçlı simüle edilmiştir; gerçek piyasa verisi veya yatırım tavsiyesi niteliği taşımaz. PiyasaPusula © 2025 — Tüm hakları saklıdır.</div>
+  </div>
+</footer>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const fmt=(v,d)=>v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const P={
+  bist:{n:'BIST 100',s:'BIST',i:'📈',p:11482.35,d:2,c:1.42,v:'142,6 Mr'},
+  usd:{n:'Dolar/TL',s:'USD/TRY',i:'💵',p:41.2840,d:4,c:0.18,v:'—'},
+  eur:{n:'Euro/TL',s:'EUR/TRY',i:'💶',p:44.8560,d:4,c:-0.12,v:'—'},
+  altin:{n:'Gram Altın',s:'XAU/TRY',i:'🥇',p:5284.60,d:2,c:0.86,v:'—'},
+  brent:{n:'Brent Petrol',s:'BRENT',i:'🛢️',p:78.42,d:2,c:-0.64,v:'—'},
+  btc:{n:'Bitcoin',s:'BTC/USD',i:'₿',p:96742.10,d:2,c:2.35,v:'38,4 Mr'},
+  eth:{n:'Ethereum',s:'ETH/USD',i:'Ξ',p:3428.20,d:2,c:1.84,v:'16,2 Mr'},
+  sol:{n:'Solana',s:'SOL/USD',i:'◎',p:198.42,d:2,c:4.12,v:'4,8 Mr'},
+  xrp:{n:'XRP',s:'XRP/USD',i:'✕',p:2.4180,d:4,c:-1.26,v:'2,1 Mr'},
+  bnb:{n:'BNB',s:'BNB/USD',i:'◈',p:684.10,d:2,c:0.72,v:'1,4 Mr'},
+  doge:{n:'Dogecoin',s:'DOGE/USD',i:'Ð',p:0.3142,d:4,c:-2.08,v:'980 Mn'}
+};
+Object.keys(P).forEach(k=>P[k].b=P[k].p);
+
+const HERO=['bist','usd','eur','altin','btc','brent'];
+const FXK=['usd','eur','altin','brent'];
+const CRK=['btc','eth','sol','xrp','bnb','doge'];
+const TABK=['bist','usd','btc','altin'];
+const RN={'1G':70,'1H':80,'1A':90,'3A':110,'1Y':130};
+
+/* ---------- hero kartlar ---------- */
+function heroCard(k){
+  const a=P[k], up=a.c>=0;
+  return `<div class="mcard" data-k="${k}">
+    <div class="sym"><div class="coin">${a.i}</div><div><b>${a.n}</b><small>${a.s}</small></div></div>
+    <div class="mcard-price num" id="hp-${k}" data-val="${a.p}">${fmt(a.p,a.d)}</div>
+    <div class="pill ${up?'up':'down'}" id="hc-${k}">${up?'▲ +':'▼ '}${Math.abs(a.c).toFixed(2)}%</div>
+  </div>`;
+}
+$('#hero').innerHTML=HERO.map(heroCard).join('');
+
+/* ---------- sparkline ---------- */
+function spark(k){
+  const a=P[k]; let v=52, pts=[];
+  const lean=a.c>=0?1.7:-1.7;
+  for(let i=0;i<22;i++){ v+=(Math.random()-0.5)*17+lean; v=Math.min(94,Math.max(6,v)); pts.push(v); }
+  const d=pts.map((y,i)=>`${i?'L':'M'}${(i*100/21).toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const col=a.c>=0?'#22c58b':'#f0525a';
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:80px;height:26px;display:block">
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/* ---------- tablolar ---------- */
+function row(k,withSpark){
+  const a=P[k], up=a.c>=0;
+  return `<tr data-k="${k}">
+    <td><div class="sym"><div class="coin">${a.i}</div><div><b>${a.n}</b><small>${a.s}</small></div></div></td>
+    <td class="num" data-p="${k}" data-val="${a.p}">${fmt(a.p,a.d)}</td>
+    <td><span class="pill ${up?'up':'down'}" id="ch-${k}">${up?'+':''}${a.c.toFixed(2)}%</span></td>
+    <td class="hide-sm">${withSpark?spark(k):'<span class="num">'+(a.v||'—')+'</span>'}</td>
+  </tr>`;
+}
+$('#fxBody').innerHTML=FXK.map(k=>row(k,true)).join('');
+$('#cryptoBody').innerHTML=CRK.map(k=>row(k,false)).join('');
+
+/* ---------- yükselen / düşen ---------- */
+function movers(){
+  const arr=Object.keys(P).filter(k=>k!=='bist').sort((x,y)=>P[y].c-P[x].c);
+  const li=k=>{const a=P[k],up=a.c>=0;
+    return `<li><div class="mv"><span>${a.n}<small style="color:var(--muted);font-weight:500;margin-left:6px">${a.s}</small></span>
+    <span style="color:var(--${up?'up':'down'})">${up?'+':''}${a.c.toFixed(2)}%</span></div>
+    <div class="bar"><i class="${up?'up':'down'}" style="width:${Math.min(100,Math.abs(a.c)*11+18)}%"></i></div></li>`;};
+  $('#gainers').innerHTML=arr.slice(0,4).map(li).join('');
+  $('#losers').innerHTML=arr.slice(-4).reverse().map(li).join('');
+}
+movers();
+
+/* ---------- ticker ---------- */
+function tickerHTML(){
+  return Object.keys(P).map(k=>{const a=P[k],up=a.c>=0;
+    return `<span style="display:inline-flex;align-items:center;gap:8px;padding-right:30px;font-size:12.5px;font-weight:700;white-space:nowrap"><b style="color:#c9d4e4">${a.s}</b> ${fmt(a.p,a.d)} <em style="font-style:normal;color:var(--${up?'up':'down'})">${up?'▲':'▼'}${Math.abs(a.c).toFixed(2)}%</em></span>`;}).join('');
+}
+function fillTicker(){ $('#ticker').innerHTML=tickerHTML()+tickerHTML(); }
+fillTicker();
+
+/* ---------- grafik ---------- */
+const cv=$('#chart'), ctx=cv.getContext('2d');
+let chartKey='bist', chartRange='1G', series=[];
+$('#tabs').innerHTML=TABK.map(k=>`<button data-k="${k}" class="${k===chartKey?'active':''}">${P[k].s}</button>`).join('');
+$('#ranges').innerHTML=Object.keys(RN).map(r=>`<button data-r="${r}" class="${r===chartRange?'active':''}">${r}</button>`).join('');
+
+function makeSeries(){
+  const a=P[chartKey], n=RN[chartRange], vol=a.p*0.009;
+  series=[];
+  let v=a.p*(1-(a.c/100)*1.1);
+  for(let i=0;i<n;i++){
+    const target=a.p*(1-(a.c/100)*(1-i/(n-1)));
+    v=v+(target-v)*0.14+(Math.random()-0.5)*vol;
+    series.push(Math.max(v,0.0001));
+  }
+  series[n-1]=a.p;
+}
+
+function draw(){
+  const w=cv.clientWidth||600, h=cv.clientHeight||220, dpr=window.devicePixelRatio||1;
+  cv.width=w*dpr; cv.height=h*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const pad=12;
+  const min=Math.min(...series), max=Math.max(...series), rg=(max-min)||1;
+  const X=i=>pad+i*(w-pad*2)/(series.length-1);
+  const Y=v=>h-pad-((v-min)/rg)*(h-pad*2);
+
+  ctx.strokeStyle='rgba(255,255,255,.055)'; ctx.lineWidth=1;
+  for(let i=1;i<4;i++){const gy=pad+i*(h-pad*2)/4;ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(w,gy);ctx.stroke();}
+
+  const up=P[chartKey].c>=0, col=up?'#22c58b':'#f0525a';
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,up?'rgba(34,197,139,.30)':'rgba(240,82,90,.30)');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+
+  ctx.beginPath();
+  series.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));
+  ctx.lineTo(X(series.length-1),h); ctx.lineTo(X(0),h); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+
+  ctx.beginPath();
+  series.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));
+  ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke();
+
+  const lx=X(series.length-1), ly=Y(series[series.length-1]);
+  ctx.beginPath(); ctx.arc(lx,ly,10,0,7); ctx.fillStyle=up?'rgba(34,197,139,.18)':'rgba(240,82,90,.18)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(lx,ly,4,0,7); ctx.fillStyle=col; ctx.fill();
+}
+
+function paintHead(){
+  const a=P[chartKey], up=a.c>=0;
+  $('#chartPrice').textContent=fmt(a.p,a.d);
+  const c=$('#chartChg');
+  c.className='pill '+(up?'up':'down');
+  c.textContent=(up?'▲ +':'▼ ')+a.c.toFixed(2)+'%';
+  $('#chartName').textContent=a.n+' · '+a.s;
+}
+
+function pick(k){
+  chartKey=k; makeSeries(); paintHead(); draw();
+  $$('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.k===k));
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) pick(b.dataset.k);});
+$('#ranges').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  chartRange=b.dataset.r;
+  $$('#ranges button').forEach(x=>x.classList.toggle('active',x===b));
+  makeSeries(); draw();
+});
+$('#hero').addEventListener('click',e=>{
+  const c=e.target.closest('.mcard'); if(!c) return;
+  pick(c.dataset.k);
+  $('#piyasalar').scrollIntoView({behavior:'smooth',block:'start'});
+});
+pick('bist');
+
+/* ---------- haberler ---------- */
+const NEWS=[
+  {t:'BIST 100 yeni zirve denemesinde: bankacılık hisseleri öncülük ediyor',g:'📈',tag:'BORSA',time:'12 dk önce',p:'Endeks gün içi en yüksek seviyesini test ederken işlem hacmi ortalamanın üzerinde seyrediyor.'},
+  {t:'Dolar/TL dar bantta: gözler hafta sonu açıklanacak verilerde',g:'💵',tag:'DÖVİZ',time:'34 dk önce',p:'Kur, merkez bankasının sıkı duruşunu korumasıyla yatay seyrini sürdürüyor. Analistler kritik eşiğe dikkat çekiyor.'},
+  {t:'Bitcoin 96 bin dolar üzerinde tutunuyor, altcoinlerde hareketlilik arttı',g:'₿',tag:'KRİPTO',time:'48 dk önce',p:'Kurumsal fon girişleri hızlanırken piyasa değeri en yüksek alternatif coinlerde alım iştahı gözleniyor.'},
+  {t:'Altında gram fiyatı rekor bölgesinde: ons desteği korunuyor',g:'🥇',tag:'EMTİA',time:'1 saat önce',p:'Jeopolitik riskler ve faiz beklentileri değerli metallere talebi canlı tutuyor. Uzmanlar kâr realizasyonu uyarısı yapıyor.'},
+  {t:'Enerji piyasasında arz fazlası sinyali: Brent geriledi',g:'🛢️',tag:'ENERJİ',time:'2 saat önce',p:'Küresel talep tahminlerinin aşağı yönlü revize edilmesi petrol fiyatlarında baskı oluşturuyor.'},
+  {t:'Teknoloji hisselerinde bilanço sezonu: beklentiler yükseldi',g:'💡',tag:'ŞİRKET',time:'3 saat önce',p:'Yapay zeka yatırımlarının ciroya etkisi yakından izleniyor; analistler marj beklentilerini paylaştı.'}
+];
+$('#news').innerHTML=NEWS.map(n=>`<article class="news">
+  <div class="thumb">${n.g}</div>
+  <div class="news-body">
+    <span class="tag">${n.tag}</span>
+    <h3>${n.t}</h3>
+    <p>${n.p}</p>
+    <small>${n.time}</small>
+  </div>
+</article>`).join('');
+
+/* ---------- canlı güncelleme ---------- */
+function updateRows(){
+  Object.keys(P).forEach(k=>{
+    const a=P[k];
+    $$(`[data-p="${k}"]`).forEach(el=>{
+      const prev=+el.dataset.val;
+      el.textContent=fmt(a.p,a.d);
+      el.classList.remove('flash-up','flash-down');
+      if(a.p!==prev){ void el.offsetWidth; el.classList.add(a.p>prev?'flash-up':'flash-down'); }
+      el.dataset.val=a.p;
+    });
+    const ch=document.getElementById('ch-'+k);
+    if(ch){ const up=a.c>=0; ch.className='pill '+(up?'up':'down'); ch.textContent=(up?'+':'')+a.c.toFixed(2)+'%'; }
+    const hp=document.getElementById('hp-'+k), hc=document.getElementById('hc-'+k);
+    if(hp){
+      const prev=+hp.dataset.val;
+      hp.textContent=fmt(a.p,a.d);
+      hp.classList.remove('flash-up','flash-down');
+      if(a.p!==prev){ void hp.offsetWidth; hp.classList.add(a.p>prev?'flash-up':'flash-down'); }
+      hp.dataset.val=a.p;
+      const up=a.c>=0;
+      hc.className='pill '+(up?'up':'down');
+      hc.textContent=(up?'▲ +':'▼ ')+Math.abs(a.c).toFixed(2)+'%';
+    }
+  });
+}
+
+function tick(){
+  Object.keys(P).forEach(k=>{
+    const a=P[k];
+    const drift=(Math.random()-0.485)*0.0024*a.p;
+    a.p=Math.max(a.p*0.3,a.p+drift);
+    a.c=(a.p/a.b-1)*100;
+  });
+  updateRows();
+  movers();
+  series[series.length-1]=P[chartKey].p;
+  paintHead();
+  draw();
+}
+setInterval(tick,2000);
+setInterval(fillTicker,14000);
+
+/* ---------- saat ---------- */
+function clock(){
+  const d=new Date();
+  $('#clock').textContent=d.toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'})+' · '+d.toLocaleTimeString('tr-TR');
+}
+clock(); setInterval(clock,1000);
+
+/* ---------- arama ---------- */
+$('#search').addEventListener('input',e=>{
+  const q=e.target.value.toLowerCase().trim();
+  $$('#fxBody tr, #cryptoBody tr').forEach(tr=>{
+    const a=P[tr.dataset.k];
+    const hit=!q||a.n.toLowerCase().includes(q)||a.s.toLowerCase().includes(q);
+    tr.style.display=hit?'':'none';
+  });
+});
+
+/* ---------- menü ---------- */
+$('#burger').addEventListener('click',()=>$('#nav').classList.toggle('open'));
+$$('.nav a').forEach(a=>a.addEventListener('click',()=>$('#nav').classList.remove('open')));
+
+/* ---------- resize ---------- */
+let rt;
+window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,120);});
+</script>
+</body>
+</html>
