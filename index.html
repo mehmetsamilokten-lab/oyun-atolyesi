@@ -24,6 +24,11 @@ button:active:not(:disabled){transform:scale(.97)}
 button.alt{background:#262a3d;font-weight:500}
 button:disabled{opacity:.4;cursor:default}
 select{width:100%;background:#0c0d14;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.drop{display:block;text-align:center;border:1.5px dashed var(--line);border-radius:10px;padding:14px;font-size:13px;color:var(--mut);cursor:pointer}
+.drop:hover{border-color:var(--acc);color:var(--txt)}
+#flist>div{display:flex;gap:6px;align-items:center;font-size:12px;background:#13151f;border-radius:8px;padding:5px 8px;margin-top:4px}
+#flist span{flex:1;word-break:break-all}
+#flist button{padding:2px 8px;background:#262a3d;font-size:12px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ideas{display:flex;flex-wrap:wrap;gap:6px}
@@ -59,6 +64,11 @@ iframe{flex:1;border:0;background:#fff;min-width:0}
 <button data-i="Hafıza kart eşleştirme oyunu, emojili">🧠 Hafıza</button>
 </div>
 <button id="make">Yeni oyun yap</button>
+</div>
+<div class="card"><h2>📎 Örnek dosyalar</h2>
+<label class="drop">Video, resim, PDF veya kod dosyası seç<input id="files" type="file" multiple accept="image/*,video/*,.pdf,.txt,.md,.html,.js,.css,.json" hidden></label>
+<div id="flist"></div>
+<small>Eklenen dosyalar bir sonraki istekle (yeni oyun, benzerini üret veya toplu uygula) birlikte incelenir, sonra listeden kalkar. Toplam en fazla 14 MB olabilir.</small>
 </div>
 <div class="card"><h2>✏️ Değişiklik listesi</h2>
 <div id="queue"></div>
@@ -101,13 +111,18 @@ async function pickModel(key){
  if(!n.length)throw{message:"Uygun model bulunamadı, Ayarlar'a model adını elle yaz."};
  $("model").value=n[0];save();return n[0];
 }
-async function sample(prompt,retry){
+let F=[];
+const mimeOf=f=>f.type&&!/javascript|json|html|css|markdown/.test(f.type)?f.type:(/^(image|video)\//.test(f.type)?f.type:/\.pdf$/i.test(f.name)?"application/pdf":"text/plain");
+function drawF(){const el=$("flist");el.textContent="";F.forEach((f,i)=>{const d=document.createElement("div"),s=document.createElement("span"),x=document.createElement("button");s.textContent=(/^video/.test(f.type)?"🎬 ":/^image/.test(f.type)?"🖼️ ":"📄 ")+f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";x.textContent="✕";x.onclick=()=>{F.splice(i,1);drawF()};d.append(s,x);el.append(d)})}
+$("files").onchange=e=>{for(const f of e.target.files){if(F.reduce((a,b)=>a+b.size,0)+f.size>14*1048576){$("status").textContent=f.name+" çok büyük, toplam 14 MB sınırı var.";continue}F.push(f)}e.target.value="";drawF()};
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=no;r.readAsDataURL(f)});
+async function sample(prompt,retry,files){
  const key=$("key").value.trim();
  if(!key)throw{message:"Önce Ayarlar'a API anahtarını gir."};
  const model=$("model").value.trim()||await pickModel(key);
- const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
+ const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[...(files||[]),{text:prompt}]}],generationConfig:{maxOutputTokens:30000}})});
  const j=await res.json();
- if(res.status===404&&!retry){$("model").value="";return sample(prompt,true)}
+ if(res.status===404&&!retry){$("model").value="";return sample(prompt,true,files)}
  if(!res.ok)throw{code:res.status===429?"rate_limited":"",message:(j.error&&j.error.message)||res.status};
  const c=j.candidates&&j.candidates[0];
  return{text:((c&&c.content&&c.content.parts)||[]).map(p=>p.text||"").join(""),truncated:c&&c.finishReason==="MAX_TOKENS"};
@@ -136,7 +151,9 @@ async function run(editMode,likeName){
  busy=true;$("make").disabled=$("edit").disabled=true;$("status").textContent="Yazılıyor…";
  const input=editMode?SYS+"\n\nMevcut kod:\n"+code+"\n\nŞu değişikliği yap ve dosyanın TAMAMINI döndür: "+req:SYS+"\n\nİstek: "+req;
  try{
-  const r=await sample(input);
+  let parts=[],extra="";
+  if(F.length){$("status").textContent="Dosyalar hazırlanıyor…";for(const f of F)parts.push({inline_data:{mime_type:mimeOf(f),data:await b64(f)}});extra="\n\nEKLİ DOSYALAR: Kullanıcı örnek video/resim/dosya ekledi ("+F.map(f=>f.name).join(", ")+"). Önce bunları dikkatle incele: oynanış, kurallar, kontroller, görünüm, renkler, efektler, ekran düzeni. Çıkardığın dersleri oyuna uygula (isim, logo ve karakterleri birebir kopyalama). Bu bir istekse ona göre, değişiklik ise mevcut koda uygula.";$("status").textContent="Yazılıyor…"}
+  const r=await sample(input+extra,false,parts);if(F.length){log("📎 İncelendi: "+F.map(f=>f.name).join(", "));F=[];drawF()}
   code=extract(r.text);show();if(editMode&&!r.truncated)Q=[];log(likeName?"🎯 "+likeName+" benzeri":(editMode?"✏️ ":"🆕 ")+req);
   $("status").textContent=r.truncated?"Yanıt kesildi, daha basit iste.":"Hazır! Sağda oyna.";$("p").value="";
  }catch(e){$("status").textContent=e.code==="rate_limited"?"Limit doldu, biraz bekle.":e.code==="not_granted"?"İzin verilmedi.":"Hata: "+(e.message||e.code)}
